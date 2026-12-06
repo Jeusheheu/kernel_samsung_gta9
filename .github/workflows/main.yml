@@ -24,9 +24,8 @@ jobs:
         env:
           ARCH: arm64
           SUBARCH: arm64
-          DEFCONFIG: gta9wifi_defconfig
+          DEFCONFIG: gta9_00_defconfig
         run: |
-          # Replace DEFCONFIG above if the repo uses a different filename in arch/arm64/configs/
           if [ ! -f "arch/arm64/configs/${DEFCONFIG}" ]; then
             echo "Available configs:"
             ls arch/arm64/configs/ | grep -iE "gta9|x110|mt6789|k6989" || ls arch/arm64/configs/ | head -n 30
