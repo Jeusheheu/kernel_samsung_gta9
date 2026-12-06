@@ -19,16 +19,20 @@ jobs:
         run: |
           git clone --depth=1 -b "15.0" https://github.com/Jeusheheu/kernel_samsung_gta9.git kernel
           git clone --depth=1 https://github.com/kdrag0n/proton-clang.git clang
+          echo "$GITHUB_WORKSPACE/clang/bin" >> $GITHUB_PATH
 
       - name: Build kernel
         env:
           ARCH: arm64
           SUBARCH: arm64
-          PATH: $GITHUB_WORKSPACE/clang/bin:$PATH
-          CC: clang
-          CROSS_COMPILE: aarch64-linux-gnu-
-          CROSS_COMPILE_ARM32: arm-linux-gnueabihf-
         run: |
           cd kernel
           make -j$(nproc) O=out gta9_00_defconfig
           make -j$(nproc) O=out ARCH=arm64 CC=clang CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabihf- KCFLAGS="-Wno-error"
+
+      - name: Upload kernel Image
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gta9-kernel-image
+          path: kernel/out/arch/arm64/boot/Image*
