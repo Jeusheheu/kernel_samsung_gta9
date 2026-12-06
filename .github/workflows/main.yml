@@ -46,13 +46,17 @@ jobs:
             sed -i '1i #include <linux/devfreq.h>' drivers/scsi/ufs/ufshcd.h
           fi
 
-          # Collect include paths for any disp_arr.h in the tree
+          # Collect include paths for any disp_arr.h in the tree, or neutralize missing include in ged_kpi.c
           DISP_INCLUDES=""
           for h in $(find . -name "disp_arr.h" 2>/dev/null); do
             dir_path="$(cd "$(dirname "$h")" && pwd)"
             DISP_INCLUDES="${DISP_INCLUDES} -I${dir_path}"
           done
-          echo "Detected disp_arr.h include flags:${DISP_INCLUDES:- none}"
+
+          if [ -z "$DISP_INCLUDES" ] && [ -f "drivers/gpu/mediatek/ged/src/ged_kpi.c" ]; then
+            echo "disp_arr.h not found in tree; commenting out include in ged_kpi.c"
+            sed -i 's/^[[:space:]]*#include[[:space:]]*"disp_arr.h"/\/* #include "disp_arr.h" *\//' drivers/gpu/mediatek/ged/src/ged_kpi.c
+          fi
 
           BASE_KCFLAGS="-Wno-error -Wno-default-const-init-field-unsafe -Wno-implicit-function-declaration -Wno-int-conversion${DISP_INCLUDES}"
 
