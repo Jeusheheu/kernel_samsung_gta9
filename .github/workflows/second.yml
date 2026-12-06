@@ -28,10 +28,22 @@ jobs:
         run: |
           set -o pipefail
           cd kernel
-          DISP_HDR=$(find drivers -name "disp_arr.h" -printf "%h\n" | head -n 1)
+          DISP_HDR=$(find . -name "disp_arr.h" -printf "%h\n" | head -n 1)
           if [ -n "$DISP_HDR" ]; then
             echo "Found disp_arr.h in $DISP_HDR"
-            echo "ccflags-y += -I\$(srctree)/$DISP_HDR" >> drivers/gpu/mediatek/ged/Makefile
+            echo "ccflags-y += -I\$(srctree)/${DISP_HDR#./}" >> drivers/gpu/mediatek/ged/Makefile
+          else
+            echo "disp_arr.h missing from tree; creating stub header for ged_kpi.c"
+            cat <<'EOF' > drivers/gpu/mediatek/ged/src/disp_arr.h
+#ifndef __DISP_ARR_H__
+#define __DISP_ARR_H__
+#include <linux/types.h>
+#ifndef MAX_DISP_ARR
+#define MAX_DISP_ARR 4
+#endif
+#endif
+EOF
+            echo "ccflags-y += -I\$(srctree)/drivers/gpu/mediatek/ged/src" >> drivers/gpu/mediatek/ged/Makefile
           fi
           make -j$(nproc) O=out gta9_00_defconfig
           ./scripts/config --file out/.config -d MQ_IOSCHED_SSG -d MQ_IOSCHED_SSG_CGROUP
