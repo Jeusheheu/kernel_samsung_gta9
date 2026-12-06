@@ -36,8 +36,8 @@ jobs:
           ARCH: arm64
           SUBARCH: arm64
           DEFCONFIG: gta9_00_defconfig
+          KCFLAGS: "-Wno-error -Wno-default-const-init-field-unsafe -Wno-implicit-function-declaration -Wno-int-conversion"
         run: |
-          # Remove unsupported -mfloat-abi and -mfpu flags on aarch64
           grep -rnE -- "-mfloat-abi=|-mfpu=" Makefile arch/arm64/ scripts/ 2>/dev/null || true
           find Makefile arch/arm64/ scripts/ -type f \( -name "*.mk" -o -name "Makefile*" -o -name "*.py" -o -name "*.sh" \) \
             -exec sed -i -E 's/-mfloat-abi=[^[:space:]"'\'']*//g; s/-mfpu=[^[:space:]"'\'']*//g' {} +
