@@ -11,7 +11,6 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Android Kernel Build Action
-        id: kernel_build
         uses: dabao1955/kernel_build_action@v1.12.0
         with:
           kernel-url: https://github.com/Jeusheheu/kernel_samsung_gta9
@@ -19,7 +18,13 @@ jobs:
           config: gta9_00_defconfig
           arch: arm64
           ksu: false
-          aosp-gcc: true
-          aosp-clang: true
+          aosp-clang: false
+          aosp-gcc: false
+          other-clang-url: https://gitlab.com/nekoshir0/android_prebuilts_clang-r416183b.git
+          other-clang-branch: main
+          other-gcc64-url: https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9.git
+          other-gcc64-branch: lineage-19.1
+          other-gcc32-url: https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_arm_arm-linux-androideabi-4.9.git
+          other-gcc32-branch: lineage-19.1
           disable-lto: true
           anykernel3: true
