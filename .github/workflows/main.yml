@@ -1,18 +1,27 @@
-name: Build Tab A9 Kernel
+name: Build Samsung GTA9 Kernel
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - 15.0
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
+
+    env:
+      ARCH: arm64
+      SUBARCH: arm64
+      DEFCONFIG: gta9_00_defconfig
 
     steps:
       - name: Checkout kernel source
         uses: actions/checkout@v4
         with:
-          ref: "15.0"
+          ref: 15.0
           submodules: recursive
+          fetch-depth: 1
 
       - name: Ensure KernelSU is present
         run: |
@@ -31,22 +40,20 @@ jobs:
             bc bison cpio flex libssl-dev libelf-dev make curl \
             clang lld llvm gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
 
-      - name: Compile kernel
-        env:
-          ARCH: arm64
-          SUBARCH: arm64
-          DEFCONFIG: gta9_00_defconfig
+      - name: Prepare source and compile kernel
         run: |
+          set -e
+
           # Remove unsupported -mfloat-abi and -mfpu flags on aarch64
           find Makefile arch/arm64/ scripts/ -type f \( -name "*.mk" -o -name "Makefile*" -o -name "*.py" -o -name "*.sh" \) \
             -exec sed -i -E 's/-mfloat-abi=[^[:space:]"'\'']*//g; s/-mfpu=[^[:space:]"'\'']*//g' {} +
 
-          # Fix missing devfreq header in ufshcd.h
+          # Ensure devfreq header is included in ufshcd.h
           if [ -f "drivers/scsi/ufs/ufshcd.h" ] && ! grep -q "linux/devfreq.h" drivers/scsi/ufs/ufshcd.h; then
             sed -i '1i #include <linux/devfreq.h>' drivers/scsi/ufs/ufshcd.h
           fi
 
-          # Collect include paths for any disp_arr.h in the tree, or neutralize missing include in ged_kpi.c
+          # Handle disp_arr.h if missing in tree
           DISP_INCLUDES=""
           for h in $(find . -name "disp_arr.h" 2>/dev/null); do
             dir_path="$(cd "$(dirname "$h")" && pwd)"
@@ -60,20 +67,34 @@ jobs:
 
           BASE_KCFLAGS="-Wno-error -Wno-default-const-init-field-unsafe -Wno-implicit-function-declaration -Wno-int-conversion${DISP_INCLUDES}"
 
-          make -j$(nproc) O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CLANG_TRIPLE=aarch64-linux-gnu- \
-            CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump \
-            CROSS_COMPILE=aarch64-linux-gnu- \
-            KCFLAGS="${BASE_KCFLAGS}" \
-            "${DEFCONFIG}"
+          MAKE_ARGS=(
+            -j$(nproc)
+            O=out
+            ARCH=arm64
+            LLVM=1
+            LLVM_IAS=1
+            CLANG_TRIPLE=aarch64-linux-gnu-
+            CC=clang
+            LD=ld.lld
+            AR=llvm-ar
+            NM=llvm-nm
+            OBJCOPY=llvm-objcopy
+            OBJDUMP=llvm-objdump
+            CROSS_COMPILE=aarch64-linux-gnu-
+            KCFLAGS="${BASE_KCFLAGS}"
+          )
 
-          make -j$(nproc) O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            CLANG_TRIPLE=aarch64-linux-gnu- \
-            CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump \
-            CROSS_COMPILE=aarch64-linux-gnu- \
-            KCFLAGS="${BASE_KCFLAGS}" 2>&1 | tee build.log
+          make "${MAKE_ARGS[@]}" "${DEFCONFIG}"
 
-      - name: Upload kernel image artifact
+          # Enable simple_ondemand devfreq governor so struct devfreq_simple_ondemand_data is complete
+          if [ -f "out/.config" ]; then
+            ./scripts/config --file out/.config --enable CONFIG_DEVFREQ_GOV_SIMPLE_ONDEMAND || true
+            make "${MAKE_ARGS[@]}" olddefconfig
+          fi
+
+          make "${MAKE_ARGS[@]}" 2>&1 | tee build.log
+
+      - name: Upload build artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -82,3 +103,4 @@ jobs:
             out/arch/arm64/boot/Image*
             out/arch/arm64/boot/dts/mediatek/*.dtb*
             build.log
+          if-no-files-found: warn
