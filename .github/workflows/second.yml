@@ -45,34 +45,7 @@ jobs:
             echo "ccflags-y += -I\$(srctree)/drivers/gpu/mediatek/ged/src" >> drivers/gpu/mediatek/ged/Makefile
           fi
 
-          python3 - <<'PY'
-from pathlib import Path
-p = Path("drivers/scsi/ufs/ufshcd.h")
-src = p.read_text()
-guard = """#include <linux/devfreq.h>
-#if !IS_ENABLED(CONFIG_DEVFREQ_GOV_SIMPLE_ONDEMAND)
-struct devfreq_simple_ondemand_data {
-\tunsigned int polling_ms;
-\tunsigned int upthreshold;
-\tunsigned int downdifferential;
-};
-#endif
-"""
-target = "struct devfreq_simple_ondemand_data"
-lines = src.splitlines(keepends=True)
-out = []
-injected = False
-for i, line in enumerate(lines):
-    if not injected and i >= 670 and target in line:
-        out.append(guard)
-        injected = True
-    out.append(line)
-if not injected and target in src:
-    src = guard + src
-    p.write_text(src)
-else:
-    p.write_text("".join(out))
-PY
+          python3 -c 'from pathlib import Path; p=Path("drivers/scsi/ufs/ufshcd.h"); s=p.read_text(); add="#include <linux/devfreq.h>\n#if !IS_ENABLED(CONFIG_DEVFREQ_GOV_SIMPLE_ONDEMAND)\nstruct devfreq_simple_ondemand_data { unsigned int polling_ms; unsigned int upthreshold; unsigned int downdifferential; };\n#endif\n"; p.write_text(s.replace("struct devfreq_simple_ondemand_data", add + "struct devfreq_simple_ondemand_data", 1) if "struct devfreq_simple_ondemand_data" in s else s)'
 
           make -j$(nproc) O=out gta9_00_defconfig
           ./scripts/config --file out/.config -d MQ_IOSCHED_SSG -d MQ_IOSCHED_SSG_CGROUP
