@@ -1,10 +1,16 @@
-name: Build Samsung GTA9 Kernel
+name: Build Samsung GTA9 Kernel (Fixed v3)
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - 15.0
+    inputs:
+      ref:
+        description: "Git branch or tag to checkout"
+        required: true
+        default: "15.0"
+      defconfig:
+        description: "Kernel defconfig target"
+        required: true
+        default: "gta9_00_defconfig"
 
 jobs:
   build:
@@ -13,13 +19,12 @@ jobs:
     env:
       ARCH: arm64
       SUBARCH: arm64
-      DEFCONFIG: gta9_00_defconfig
 
     steps:
       - name: Checkout kernel source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
-          ref: 15.0
+          ref: ${{ inputs.ref }}
           submodules: recursive
           fetch-depth: 1
 
@@ -42,7 +47,7 @@ jobs:
 
       - name: Prepare source and compile kernel
         run: |
-          set -e
+          set -euo pipefail
 
           # Remove unsupported -mfloat-abi and -mfpu flags on aarch64
           find Makefile arch/arm64/ scripts/ -type f \( -name "*.mk" -o -name "Makefile*" -o -name "*.py" -o -name "*.sh" \) \
@@ -84,7 +89,7 @@ jobs:
             KCFLAGS="${BASE_KCFLAGS}"
           )
 
-          make "${MAKE_ARGS[@]}" "${DEFCONFIG}"
+          make "${MAKE_ARGS[@]}" "${{ inputs.defconfig }}"
 
           # Enable simple_ondemand devfreq governor so struct devfreq_simple_ondemand_data is complete
           if [ -f "out/.config" ]; then
@@ -96,11 +101,11 @@ jobs:
 
       - name: Upload build artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: gta9-kernel-out
           path: |
             out/arch/arm64/boot/Image*
             out/arch/arm64/boot/dts/mediatek/*.dtb*
             build.log
-          if-no-files-found: warn
+          if-no-files-found: ignore
