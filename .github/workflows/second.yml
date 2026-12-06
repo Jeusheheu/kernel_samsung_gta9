@@ -17,7 +17,7 @@ jobs:
 
       - name: Clone kernel and toolchain
         run: |
-          git clone --depth=1 -b "15.0" https://github.com/Jeusheheu/kernel_samsung_gta9.git kernel
+          git clone --recurse-submodules --depth=1 -b "15.0" https://github.com/Jeusheheu/kernel_samsung_gta9.git kernel
           git clone --depth=1 https://github.com/kdrag0n/proton-clang.git clang
           echo "$GITHUB_WORKSPACE/clang/bin" >> $GITHUB_PATH
 
