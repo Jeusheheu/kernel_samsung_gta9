@@ -14,8 +14,8 @@ jobs:
         uses: dabao1955/kernel_build_action@v1.12.0
         with:
           kernel-url: https://github.com/Jeusheheu/kernel_samsung_gta9
-          kernel-branch: main
-          config: defconfig
+          kernel-branch: 15.0
+          config: gta9_00_defconfig
           arch: arm64
           # Optional examples:
           # anykernel3: true
