@@ -1,2 +1,22 @@
-- name: Android Kernel Build Action
-  uses: dabao1955/kernel_build_action@v1.12.0
+- name: Build Kernel
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Android Kernel Build Action
+        uses: dabao1955/kernel_build_action@v1.12.0
+        with:
+          kernel-url: https://github.com/username/your_android_kernel
+          kernel-branch: main
+          config: defconfig
+          arch: arm64
+          # Optional examples:
+          # anykernel3: true
+          # ksu: false
