@@ -12,12 +12,23 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: "15.0"
+          submodules: recursive
+
+      - name: Ensure KernelSU is present
+        run: |
+          if [ ! -f "drivers/kernelsu/Kconfig" ]; then
+            echo "KernelSU directory missing, initializing..."
+            git submodule update --init --recursive || true
+          fi
+          if [ ! -f "drivers/kernelsu/Kconfig" ]; then
+            curl -LSs "https://raw.githubusercontent.com/tiann/KernelSU/main/kernel/setup.sh" | bash -s v0.9.5
+          fi
 
       - name: Install build dependencies and toolchains
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            bc bison cpio flex libssl-dev libelf-dev make \
+            bc bison cpio flex libssl-dev libelf-dev make curl \
             clang lld llvm gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
 
       - name: Compile kernel
@@ -26,12 +37,6 @@ jobs:
           SUBARCH: arm64
           DEFCONFIG: gta9_00_defconfig
         run: |
-          if [ ! -f "arch/arm64/configs/${DEFCONFIG}" ]; then
-            echo "Available configs:"
-            ls arch/arm64/configs/ | grep -iE "gta9|x110|mt6789|k6989" || ls arch/arm64/configs/ | head -n 30
-            exit 1
-          fi
-
           make -j$(nproc) O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump \
             CROSS_COMPILE=aarch64-linux-gnu- \
