@@ -28,6 +28,11 @@ jobs:
         run: |
           set -o pipefail
           cd kernel
+          DISP_HDR=$(find drivers -name "disp_arr.h" -printf "%h\n" | head -n 1)
+          if [ -n "$DISP_HDR" ]; then
+            echo "Found disp_arr.h in $DISP_HDR"
+            echo "ccflags-y += -I\$(srctree)/$DISP_HDR" >> drivers/gpu/mediatek/ged/Makefile
+          fi
           make -j$(nproc) O=out gta9_00_defconfig
           ./scripts/config --file out/.config -d MQ_IOSCHED_SSG -d MQ_IOSCHED_SSG_CGROUP
           make -j$(nproc) O=out olddefconfig
