@@ -1,4 +1,4 @@
-name: Build Samsung GTA9 Kernel (Fixed v3)
+name: Build Samsung GTA9 Kernel (Fixed v4)
 
 on:
   workflow_dispatch:
@@ -53,7 +53,12 @@ jobs:
           find Makefile arch/arm64/ scripts/ -type f \( -name "*.mk" -o -name "Makefile*" -o -name "*.py" -o -name "*.sh" \) \
             -exec sed -i -E 's/-mfloat-abi=[^[:space:]"'\'']*//g; s/-mfpu=[^[:space:]"'\'']*//g' {} +
 
-          # Ensure devfreq header is included in ufshcd.h
+          # Ensure devfreq headers (including governor.h for devfreq_simple_ondemand_data) are available
+          DEVFREQ_INCLUDES=""
+          if [ -f "drivers/devfreq/governor.h" ]; then
+            DEVFREQ_INCLUDES=" -I$(pwd)/drivers/devfreq -include $(pwd)/drivers/devfreq/governor.h"
+          fi
+
           if [ -f "drivers/scsi/ufs/ufshcd.h" ] && ! grep -q "linux/devfreq.h" drivers/scsi/ufs/ufshcd.h; then
             sed -i '1i #include <linux/devfreq.h>' drivers/scsi/ufs/ufshcd.h
           fi
@@ -70,7 +75,7 @@ jobs:
             sed -i 's/^[[:space:]]*#include[[:space:]]*"disp_arr.h"/\/* #include "disp_arr.h" *\//' drivers/gpu/mediatek/ged/src/ged_kpi.c
           fi
 
-          BASE_KCFLAGS="-Wno-error -Wno-default-const-init-field-unsafe -Wno-implicit-function-declaration -Wno-int-conversion${DISP_INCLUDES}"
+          BASE_KCFLAGS="-Wno-error -Wno-default-const-init-field-unsafe -Wno-implicit-function-declaration -Wno-int-conversion${DEVFREQ_INCLUDES}${DISP_INCLUDES}"
 
           MAKE_ARGS=(
             -j$(nproc)
@@ -91,7 +96,6 @@ jobs:
 
           make "${MAKE_ARGS[@]}" "${{ inputs.defconfig }}"
 
-          # Enable simple_ondemand devfreq governor so struct devfreq_simple_ondemand_data is complete
           if [ -f "out/.config" ]; then
             ./scripts/config --file out/.config --enable CONFIG_DEVFREQ_GOV_SIMPLE_ONDEMAND || true
             make "${MAKE_ARGS[@]}" olddefconfig
