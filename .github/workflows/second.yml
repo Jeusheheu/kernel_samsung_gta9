@@ -19,6 +19,7 @@ jobs:
           config: gta9_00_defconfig
           arch: arm64
           ksu: false
+          aosp-gcc: true
           aosp-clang: true
           disable-lto: true
           anykernel3: true
