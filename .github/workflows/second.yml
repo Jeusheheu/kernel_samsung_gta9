@@ -17,6 +17,7 @@ jobs:
           kernel-branch: "15.0"
           config: gta9_00_defconfig
           arch: arm64
-          # Optional examples:
-          # anykernel3: true
-          # ksu: false
+          ksu: false
+          aosp-gcc: true
+          anykernel3: true
+          disable-werror: true
