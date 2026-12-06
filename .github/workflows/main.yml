@@ -1,4 +1,4 @@
-name: Build Samsung GTA9 Kernel (Fixed v4)
+name: Build Samsung GTA9 Kernel (Fixed v5)
 
 on:
   workflow_dispatch:
@@ -53,14 +53,19 @@ jobs:
           find Makefile arch/arm64/ scripts/ -type f \( -name "*.mk" -o -name "Makefile*" -o -name "*.py" -o -name "*.sh" \) \
             -exec sed -i -E 's/-mfloat-abi=[^[:space:]"'\'']*//g; s/-mfpu=[^[:space:]"'\'']*//g' {} +
 
-          # Ensure devfreq headers (including governor.h for devfreq_simple_ondemand_data) are available
+          # Include devfreq headers locally in ufshcd.h instead of global -include KCFLAGS
           DEVFREQ_INCLUDES=""
-          if [ -f "drivers/devfreq/governor.h" ]; then
-            DEVFREQ_INCLUDES=" -I$(pwd)/drivers/devfreq -include $(pwd)/drivers/devfreq/governor.h"
+          if [ -d "drivers/devfreq" ]; then
+            DEVFREQ_INCLUDES=" -I$(pwd)/drivers/devfreq"
           fi
 
-          if [ -f "drivers/scsi/ufs/ufshcd.h" ] && ! grep -q "linux/devfreq.h" drivers/scsi/ufs/ufshcd.h; then
-            sed -i '1i #include <linux/devfreq.h>' drivers/scsi/ufs/ufshcd.h
+          if [ -f "drivers/scsi/ufs/ufshcd.h" ]; then
+            if ! grep -q "linux/devfreq.h" drivers/scsi/ufs/ufshcd.h; then
+              sed -i '1i #include <linux/devfreq.h>' drivers/scsi/ufs/ufshcd.h
+            fi
+            if [ -f "drivers/devfreq/governor.h" ] && ! grep -q "devfreq/governor.h" drivers/scsi/ufs/ufshcd.h; then
+              sed -i '/#include <linux\/devfreq.h>/a #include "../../devfreq/governor.h"' drivers/scsi/ufs/ufshcd.h
+            fi
           fi
 
           # Handle disp_arr.h if missing in tree
