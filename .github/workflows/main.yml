@@ -1,0 +1,53 @@
+name: Build Tab A9 Kernel
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout kernel source
+        uses: actions/checkout@v4
+        with:
+          ref: "15.0"
+
+      - name: Install build dependencies and toolchains
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison cpio flex libssl-dev libelf-dev make \
+            clang lld llvm gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
+
+      - name: Compile kernel
+        env:
+          ARCH: arm64
+          SUBARCH: arm64
+          DEFCONFIG: gta9wifi_defconfig
+        run: |
+          # Replace DEFCONFIG above if the repo uses a different filename in arch/arm64/configs/
+          if [ ! -f "arch/arm64/configs/${DEFCONFIG}" ]; then
+            echo "Available configs:"
+            ls arch/arm64/configs/ | grep -iE "gta9|x110|mt6789|k6989" || ls arch/arm64/configs/ | head -n 30
+            exit 1
+          fi
+
+          make -j$(nproc) O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            "${DEFCONFIG}"
+
+          make -j$(nproc) O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump \
+            CROSS_COMPILE=aarch64-linux-gnu- 2>&1 | tee build.log
+
+      - name: Upload kernel image artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gta9-kernel-out
+          path: |
+            out/arch/arm64/boot/Image*
+            out/arch/arm64/boot/dts/mediatek/*.dtb*
+            build.log
