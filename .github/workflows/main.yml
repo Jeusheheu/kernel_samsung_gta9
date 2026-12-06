@@ -38,9 +38,21 @@ jobs:
           DEFCONFIG: gta9_00_defconfig
           KCFLAGS: "-Wno-error -Wno-default-const-init-field-unsafe -Wno-implicit-function-declaration -Wno-int-conversion"
         run: |
-          grep -rnE -- "-mfloat-abi=|-mfpu=" Makefile arch/arm64/ scripts/ 2>/dev/null || true
+          # Remove unsupported -mfloat-abi and -mfpu flags on aarch64
           find Makefile arch/arm64/ scripts/ -type f \( -name "*.mk" -o -name "Makefile*" -o -name "*.py" -o -name "*.sh" \) \
             -exec sed -i -E 's/-mfloat-abi=[^[:space:]"'\'']*//g; s/-mfpu=[^[:space:]"'\'']*//g' {} +
+
+          # Fix missing devfreq header in ufshcd.h
+          if [ -f "drivers/scsi/ufs/ufshcd.h" ] && ! grep -q "linux/devfreq.h" drivers/scsi/ufs/ufshcd.h; then
+            sed -i '1i #include <linux/devfreq.h>' drivers/scsi/ufs/ufshcd.h
+          fi
+
+          # Find disp_arr.h and expose its directory to ged Makefile
+          DISP_ARR_DIR=$(find drivers/ -name "disp_arr.h" -printf '%h\n' | head -n 1)
+          echo "Found disp_arr.h dir: ${DISP_ARR_DIR:-none}"
+          if [ -n "$DISP_ARR_DIR" ] && [ -f "drivers/gpu/mediatek/ged/Makefile" ]; then
+            echo "ccflags-y += -I\$(srctree)/${DISP_ARR_DIR}" >> drivers/gpu/mediatek/ged/Makefile
+          fi
 
           make -j$(nproc) O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CLANG_TRIPLE=aarch64-linux-gnu- \
