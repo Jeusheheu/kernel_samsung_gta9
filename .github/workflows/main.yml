@@ -36,7 +36,6 @@ jobs:
           ARCH: arm64
           SUBARCH: arm64
           DEFCONFIG: gta9_00_defconfig
-          KCFLAGS: "-Wno-error -Wno-default-const-init-field-unsafe -Wno-implicit-function-declaration -Wno-int-conversion"
         run: |
           # Remove unsupported -mfloat-abi and -mfpu flags on aarch64
           find Makefile arch/arm64/ scripts/ -type f \( -name "*.mk" -o -name "Makefile*" -o -name "*.py" -o -name "*.sh" \) \
@@ -47,23 +46,28 @@ jobs:
             sed -i '1i #include <linux/devfreq.h>' drivers/scsi/ufs/ufshcd.h
           fi
 
-          # Find disp_arr.h and expose its directory to ged Makefile
-          DISP_ARR_DIR=$(find drivers/ -name "disp_arr.h" -printf '%h\n' | head -n 1)
-          echo "Found disp_arr.h dir: ${DISP_ARR_DIR:-none}"
-          if [ -n "$DISP_ARR_DIR" ] && [ -f "drivers/gpu/mediatek/ged/Makefile" ]; then
-            echo "ccflags-y += -I\$(srctree)/${DISP_ARR_DIR}" >> drivers/gpu/mediatek/ged/Makefile
-          fi
+          # Collect include paths for any disp_arr.h in the tree
+          DISP_INCLUDES=""
+          for h in $(find . -name "disp_arr.h" 2>/dev/null); do
+            dir_path="$(cd "$(dirname "$h")" && pwd)"
+            DISP_INCLUDES="${DISP_INCLUDES} -I${dir_path}"
+          done
+          echo "Detected disp_arr.h include flags:${DISP_INCLUDES:- none}"
+
+          BASE_KCFLAGS="-Wno-error -Wno-default-const-init-field-unsafe -Wno-implicit-function-declaration -Wno-int-conversion${DISP_INCLUDES}"
 
           make -j$(nproc) O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CLANG_TRIPLE=aarch64-linux-gnu- \
             CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump \
             CROSS_COMPILE=aarch64-linux-gnu- \
+            KCFLAGS="${BASE_KCFLAGS}" \
             "${DEFCONFIG}"
 
           make -j$(nproc) O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CLANG_TRIPLE=aarch64-linux-gnu- \
             CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump \
-            CROSS_COMPILE=aarch64-linux-gnu- 2>&1 | tee build.log
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            KCFLAGS="${BASE_KCFLAGS}" 2>&1 | tee build.log
 
       - name: Upload kernel image artifact
         if: always()
