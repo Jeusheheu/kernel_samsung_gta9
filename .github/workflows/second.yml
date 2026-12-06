@@ -18,6 +18,6 @@ jobs:
           config: gta9_00_defconfig
           arch: arm64
           ksu: false
-          aosp-gcc: true
+          disable-lto: true
           anykernel3: true
-          disable-werror: true
+          extra-make-args: 'KCFLAGS="-Wno-error"'
