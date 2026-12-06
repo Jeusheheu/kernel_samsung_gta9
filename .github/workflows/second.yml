@@ -26,15 +26,19 @@ jobs:
           ARCH: arm64
           SUBARCH: arm64
         run: |
+          set -o pipefail
           cd kernel
           make -j$(nproc) O=out gta9_00_defconfig
           ./scripts/config --file out/.config -d MQ_IOSCHED_SSG -d MQ_IOSCHED_SSG_CGROUP
           make -j$(nproc) O=out olddefconfig
-          make -j$(nproc) O=out ARCH=arm64 CC=clang CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabihf- KCFLAGS="-Wno-error" 2>&1 | tee build.log || { grep -n "error:" build.log | tail -n 25; exit 1; }
+          make -j$(nproc) O=out ARCH=arm64 CC=clang CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabihf- KCFLAGS="-Wno-error" Image.gz Image 2>&1 | tee build.log || { grep -n "error:" build.log | tail -n 25; exit 1; }
+          ls -lh out/arch/arm64/boot/
 
       - name: Upload kernel Image
         if: success()
         uses: actions/upload-artifact@v4
         with:
           name: gta9-kernel-image
-          path: kernel/out/arch/arm64/boot/Image*
+          path: |
+            kernel/out/arch/arm64/boot/Image*
+            kernel/out/vmlinux
