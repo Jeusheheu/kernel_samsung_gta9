@@ -37,12 +37,19 @@ jobs:
           SUBARCH: arm64
           DEFCONFIG: gta9_00_defconfig
         run: |
+          # Remove unsupported -mfloat-abi and -mfpu flags on aarch64
+          grep -rnE -- "-mfloat-abi=|-mfpu=" Makefile arch/arm64/ scripts/ 2>/dev/null || true
+          find Makefile arch/arm64/ scripts/ -type f \( -name "*.mk" -o -name "Makefile*" -o -name "*.py" -o -name "*.sh" \) \
+            -exec sed -i -E 's/-mfloat-abi=[^[:space:]"'\'']*//g; s/-mfpu=[^[:space:]"'\'']*//g' {} +
+
           make -j$(nproc) O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
             CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump \
             CROSS_COMPILE=aarch64-linux-gnu- \
             "${DEFCONFIG}"
 
           make -j$(nproc) O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
             CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump \
             CROSS_COMPILE=aarch64-linux-gnu- 2>&1 | tee build.log
 
